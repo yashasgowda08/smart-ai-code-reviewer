@@ -56,7 +56,8 @@ import {
   Tooltip,
   ResponsiveContainer,
   Cell,
-  Legend
+  Legend,
+  LabelList
 } from 'recharts';
 
 export default function Review({ reviewResult, setReviewResult }) {
@@ -157,9 +158,22 @@ export default function Review({ reviewResult, setReviewResult }) {
     { name: 'Maintainability', score: scores.maintainability || 0, fill: '#6366f1' }
   ];
 
+  const hasGroqData = Boolean(
+    externalAi &&
+    typeof externalAi.overall_score === 'number'
+  );
+
   const comparisonChartData = [
-    { name: 'Overall Score', Local: scores.overall || 0, GroqAI: externalAi?.overall_score ?? 0 },
-    { name: 'Risk %', Local: pred.overall_risk || 0, GroqAI: externalAi?.risk_score ?? 0 }
+    {
+      name: 'Overall Score',
+      Local: scores.overall ?? 0,
+      GroqAI: hasGroqData ? externalAi.overall_score : null
+    },
+    {
+      name: 'Risk %',
+      Local: pred.overall_risk ?? 0,
+      GroqAI: hasGroqData ? (externalAi.risk_score ?? 0) : null
+    }
   ];
 
   return (
@@ -471,22 +485,48 @@ export default function Review({ reviewResult, setReviewResult }) {
             </div>
 
             <div className="card" style={{ minWidth: 0, overflow: 'hidden' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#fff', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Layers size={18} color="#8b5cf6" />
-                Local Multi-Agent vs. Groq AI Comparison
-              </h3>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#fff', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+                  <Layers size={18} color="#8b5cf6" />
+                  Local Multi-Agent vs. Groq AI Comparison
+                </h3>
+                <span
+                  className="badge"
+                  style={{
+                    background: hasGroqData ? 'rgba(139, 92, 246, 0.2)' : 'rgba(245, 158, 11, 0.15)',
+                    color: hasGroqData ? '#c4b5fd' : '#fcd34d',
+                    fontSize: '0.7rem'
+                  }}
+                >
+                  {hasGroqData ? 'BOTH ACTIVE' : 'GROQ AI OFFLINE'}
+                </span>
+              </div>
               <div style={{ height: '220px', width: '100%' }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={comparisonChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <BarChart data={comparisonChartData} margin={{ top: 20, right: 10, left: -20, bottom: 0 }} barGap={8}>
                     <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} />
                     <YAxis stroke="#64748b" fontSize={11} domain={[0, 100]} />
-                    <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff' }} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#0f172a', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff' }}
+                      formatter={(val, name) => [val === null || val === undefined ? 'Offline' : `${val}`, name]}
+                    />
                     <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '5px' }} />
-                    <Bar dataKey="Local" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="GroqAI" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Local" name="Local Multi-Agent" fill="#3b82f6" radius={[4, 4, 0, 0]} minPointSize={4}>
+                      <LabelList dataKey="Local" position="top" fill="#93c5fd" fontSize={10} fontWeight={600} />
+                    </Bar>
+                    <Bar dataKey="GroqAI" name="Groq AI" fill="#8b5cf6" radius={[4, 4, 0, 0]} minPointSize={4}>
+                      {hasGroqData && (
+                        <LabelList dataKey="GroqAI" position="top" fill="#c4b5fd" fontSize={10} fontWeight={600} />
+                      )}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
+              {!hasGroqData && (
+                <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.5rem', marginBottom: 0 }}>
+                  Groq AI did not return a score for this review (verify backend <code style={{ color: '#c4b5fd' }}>GROQ_API_KEY</code> and model access).
+                </p>
+              )}
             </div>
           </div>
 
