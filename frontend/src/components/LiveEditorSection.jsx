@@ -45,28 +45,174 @@ public class UserService {
         return stmt.executeQuery(sql);
     }
 }
+`,
+  typescript: `interface User {
+  id: number;
+  name: string;
+  role: string;
+}
+
+const API_TOKEN = "hardcoded-secret-token-123"; // Hardcoded secret risk
+
+export async function fetchUserProfile(userId: string): Promise<any> {
+  const response = await fetch(\`/api/users/\${userId}\`, {
+    headers: { Authorization: \`Bearer \${API_TOKEN}\` }
+  });
+  const data = await response.json();
+  // Unvalidated dynamic HTML rendering risk
+  document.getElementById("profile")!.innerHTML = \`<h2>\${data.name}</h2>\`;
+  return data;
+}
+
+export function filterAdmins(users: User[]): User[] {
+  return users.filter((u) => u.role === "admin");
+}
+`,
+  go: `package main
+
+import (
+	"database/sql"
+	"fmt"
+	"os/exec"
+)
+
+func getUser(db *sql.DB, username string) (*sql.Rows, error) {
+	// SQL injection risk via string formatting
+	query := fmt.Sprintf("SELECT id, email FROM users WHERE username = '%s'", username)
+	return db.Query(query)
+}
+
+func runHealthCheck(host string) ([]byte, error) {
+	// Command injection risk
+	cmd := exec.Command("sh", "-c", "ping -c 1 "+host)
+	return cmd.Output()
+}
+
+func main() {
+	fmt.Println("Service initialized")
+}
+`,
+  cpp: `#include <iostream>
+#include <cstring>
+#include <cstdlib>
+
+void copyUsername(const char* input) {
+    char buffer[32];
+    // Buffer overflow risk: unbounded strcpy
+    strcpy(buffer, input);
+    std::cout << "User: " << buffer << std::endl;
+}
+
+void runBackup(const char* target) {
+    char command[128];
+    // Command injection risk
+    std::sprintf(command, "tar -czf backup.tar.gz %s", target);
+    std::system(command);
+}
+
+int main() {
+    int* data = new int[10];
+    copyUsername("developer");
+    // Memory leak: missing delete[] data
+    return 0;
+}
+`,
+  c: `#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void greet_user(const char *name) {
+    char buf[64];
+    // Buffer overflow risk: use snprintf instead
+    sprintf(buf, "Welcome, %s!", name);
+    printf("%s\\n", buf);
+}
+
+char *allocate_record(size_t size) {
+    char *ptr = (char *)malloc(size);
+    // Missing NULL check after malloc
+    strcpy(ptr, "default");
+    return ptr;
+}
+
+int main(void) {
+    char *record = allocate_record(32);
+    greet_user(record);
+    // Memory leak: missing free(record)
+    return 0;
+}
+`,
+  sql: `-- User Accounts & Orders Schema
+CREATE TABLE users (
+    id INT PRIMARY KEY,
+    username VARCHAR(100) NOT NULL,
+    password VARCHAR(255) NOT NULL, -- Store salted hashes, never plaintext
+    email VARCHAR(255) UNIQUE,
+    is_admin BOOLEAN DEFAULT FALSE
+);
+
+-- Broad wildcard query without pagination or index hint
+SELECT * FROM users WHERE email LIKE '%@example.com%';
+
+-- Potentially destructive update missing strict WHERE condition
+UPDATE users SET is_admin = FALSE;
+
+-- Example query with missing parameterization in app layer
+SELECT id, username FROM users WHERE username = 'admin' OR '1'='1';
+`,
+  html: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>User Login</title>
+</head>
+<body>
+  <div class="login-card">
+    <h1>Sign In</h1>
+    <!-- Missing CSRF token and autocomplete attributes -->
+    <form action="http://example.com/login" method="POST">
+      <input type="text" name="username" placeholder="Username" />
+      <input type="password" name="password" placeholder="Password" />
+      <button type="submit">Login</button>
+    </form>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const msg = params.get('msg');
+    // Reflected XSS risk via innerHTML
+    if (msg) {
+      document.body.innerHTML += '<p>' + msg + '</p>';
+    }
+  </script>
+</body>
+</html>
 `
+};
+
+const DEFAULT_FILENAMES = {
+  python: 'main.py',
+  javascript: 'server.js',
+  typescript: 'app.ts',
+  java: 'UserService.java',
+  go: 'main.go',
+  cpp: 'main.cpp',
+  c: 'main.c',
+  sql: 'schema.sql',
+  html: 'index.html'
 };
 
 export default function LiveEditorSection({ onReview, loading }) {
   const [language, setLanguage] = useState('python');
-  const [filename, setFilename] = useState('main.py');
+  const [filename, setFilename] = useState(DEFAULT_FILENAMES.python);
   const [code, setCode] = useState(SAMPLES.python);
 
   const handleLanguageChange = (e) => {
     const lang = e.target.value;
     setLanguage(lang);
-    if (lang === 'python') {
-      setFilename('main.py');
-      setCode(SAMPLES.python);
-    } else if (lang === 'javascript') {
-      setFilename('server.js');
-      setCode(SAMPLES.javascript);
-    } else if (lang === 'java') {
-      setFilename('UserService.java');
-      setCode(SAMPLES.java);
-    } else {
-      setFilename(`code.${lang}`);
+    setFilename(DEFAULT_FILENAMES[lang] || `code.${lang}`);
+    if (SAMPLES[lang] !== undefined) {
+      setCode(SAMPLES[lang]);
     }
   };
 
