@@ -25,6 +25,14 @@ class PredictionAgent:
             technical_debt * 0.15
         )))
 
+        # Ensure critical/high security flaws aren't masked by clean style/low technical debt
+        if crit_count > 0:
+            overall_risk = max(overall_risk, min(95, 70 + (crit_count - 1) * 10 + high_count * 5))
+        elif high_count >= 2:
+            overall_risk = max(overall_risk, 68)
+        elif high_count == 1:
+            overall_risk = max(overall_risk, 55)
+
         future_bug_prob = min(99, max(5, int(
             bug_risk * 0.5 + regression_risk * 0.3 + (100 - test_score) * 0.2
         )))

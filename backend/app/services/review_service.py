@@ -48,16 +48,8 @@ class ReviewService:
         static_analysis = StaticAnalysisService.run_all(files)
         static_findings = static_analysis.get("findings", [])
 
-        # 2. Calculate Local Scores
-        scores = ScoringCalculator.calculate_scores(
-            security_score=sec_res["score"],
-            quality_score=qual_res["score"],
-            performance_score=perf_res["score"],
-            testing_score=test_res["score"],
-            maintainability_score=qual_res["maintainability_score"]
-        )
-
-        # 3. Aggregate All Findings
+        # 2. Aggregate Local Findings (4 multi-agent analyzers + static AST tools)
+        # Keep strictly independent from Groq AI so Local vs. Groq comparison is unbiased.
         raw_findings = []
         for f in sec_res.get("findings", []):
             if "source" not in f:
@@ -76,6 +68,27 @@ class ReviewService:
                 f["source"] = "Testing Agent"
             raw_findings.append(f)
         raw_findings.extend(static_findings)
+
+        # 3. Calculate Calibrated Local Scores (per-file normalized, static-tool-aware, severity-capped)
+        local_deduped_findings = FindingDeduplicationService.deduplicate_and_verify([dict(f) for f in raw_findings])
+        scores = ScoringCalculator.calculate_scores(
+            security_score=sec_res["score"],
+            quality_score=qual_res["score"],
+            performance_score=perf_res["score"],
+            testing_score=test_res["score"],
+            maintainability_score=qual_res["maintainability_score"],
+            local_findings=local_deduped_findings,
+            file_count=max(1, len(files))
+        )
+
+        # Update prediction agent using calibrated local scores + deduplicated local security findings
+        local_sec_findings = [f for f in local_deduped_findings if "sec" in str(f.get("category", "")).lower()]
+        pred_res = PredictionAgent.analyze(
+            {"score": scores["security"], "findings": local_sec_findings},
+            {"score": scores["code_quality"], "maintainability_score": scores["maintainability"]},
+            {"score": scores["performance"]},
+            {"score": scores["testing"]}
+        )
 
         # 4. External Groq AI Analysis
         external_ai_res = AIService.review_code_with_groq(files)

@@ -37,7 +37,7 @@ class SecurityAgent:
         {
             "id": "SEC-004",
             "title": "Command Injection Vulnerability",
-            "pattern": r"(os\.system|subprocess\.(Popen|call|run)\(.*?\bshell\s*=\s*True|child_process\.exec|Runtime\.getRuntime\(\)\.exec|system\(|passthru\()",
+            "pattern": r"(os\.system|subprocess\.(Popen|call|run)\(.*?\bshell\s*=\s*True|child_process\.exec|Runtime\.getRuntime\(\)\.exec|exec\.Command\([^)]*[\"'](sh|bash|cmd)[\"']|system\(|passthru\()",
             "severity": "CRITICAL",
             "penalty": 25,
             "cwe": "CWE-78",
@@ -93,6 +93,36 @@ class SecurityAgent:
             "cwe": "CWE-295",
             "description": "TLS certificate validation is disabled, making connections vulnerable to MITM attacks.",
             "recommendation": "Enable strict TLS certificate validation (verify=True)."
+        },
+        {
+            "id": "SEC-011",
+            "title": "Reflected / DOM XSS Vulnerability",
+            "pattern": r"(innerHTML\s*[+]?=|outerHTML\s*[+]?=|document\.write\(|dangerouslySetInnerHTML|res\.send\([^)]*\+)",
+            "severity": "HIGH",
+            "penalty": 20,
+            "cwe": "CWE-79",
+            "description": "Untrusted input injected directly into HTML output can lead to Cross-Site Scripting (XSS).",
+            "recommendation": "Use textContent, proper HTML escaping, or a sanitizer such as DOMPurify."
+        },
+        {
+            "id": "SEC-012",
+            "title": "Unsafe C/C++ Buffer Function",
+            "pattern": r"\b(strcpy|strcat|sprintf|gets)\s*\(",
+            "severity": "HIGH",
+            "penalty": 20,
+            "cwe": "CWE-120",
+            "description": "Unbounded string/buffer copy can cause stack or heap buffer overflows.",
+            "recommendation": "Replace with bounded alternatives such as strncpy, strncat, snprintf, or fgets."
+        },
+        {
+            "id": "SEC-013",
+            "title": "SQL Injection via Formatted Query",
+            "pattern": r"(?i)fmt\.Sprintf\(\s*[\"'](SELECT|INSERT|UPDATE|DELETE)",
+            "severity": "HIGH",
+            "penalty": 20,
+            "cwe": "CWE-89",
+            "description": "SQL query built via fmt.Sprintf interpolation is vulnerable to SQL injection.",
+            "recommendation": "Use parameterized queries with placeholders ($1, ?) via database/sql."
         }
     ]
 
